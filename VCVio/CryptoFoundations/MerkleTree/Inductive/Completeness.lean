@@ -52,11 +52,17 @@ theorem functional_completeness {s : Skeleton}
   | ofLeft idxLeft ih =>
       cases leaf_data_tree with
       | internal left right =>
-          grind [Vector.tail_cons, Vector.head_cons]
+          -- `Vector.tail_cons` cannot fire by `simp`: the cons lives at length
+          -- `(SkeletonLeafIndex.ofLeft idxLeft).depth`, which only unfolds to
+          -- `idxLeft.depth + 1` definitionally.  Reduce the rest with `simp_all`
+          -- and close the remaining `tail`-of-`cons` gap up to defeq.
+          simp_all
+          exact congrArg (fun z => hash z ((populateUp right hash).getRootValue)) (ih left)
   | ofRight idxRight ih =>
       cases leaf_data_tree with
       | internal left right =>
-          grind [Vector.tail_cons, Vector.head_cons]
+          simp_all
+          exact congrArg (fun z => hash ((populateUp left hash).getRootValue) z) (ih right)
 
 
 /--

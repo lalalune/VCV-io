@@ -489,7 +489,12 @@ private lemma chainInLog_of_extractor_internal_step_left
   refine ⟨extLeaf, y ::ᵥ extProof, h_extLeaf, ?_, x, List.mem_of_find?_eq_some hf, h_chain⟩
   have h_root_value : (extractor sr log y).getRootValue = some y :=
     optionPopulateDown_getRootValue _ _
-  grind [Nat.succ_eq_add_one, Vector.toList_cons]
+  -- `Vector.toList_cons` cannot fire by `simp`: the cons lives at length
+  -- `(SkeletonLeafIndex.ofLeft idxLeft).depth`, which only unfolds to
+  -- `idxLeft.depth + 1` definitionally.  Rewrite the head with `simp_all` and
+  -- close the `toList`-of-`cons` gap up to defeq.
+  simp_all
+  exact congrArg (List.cons (some y)) h_extProof
 
 /-- Post-IH assembly for the `ofRight` case of `chainInLog_of_extractor_get_ne_none`.
 Symmetric to `chainInLog_of_extractor_internal_step_left`: the recursive witness
@@ -517,7 +522,8 @@ private lemma chainInLog_of_extractor_internal_step_right
   refine ⟨extLeaf, x ::ᵥ extProof, h_extLeaf, ?_, y, List.mem_of_find?_eq_some hf, h_chain⟩
   have h_root_value : (extractor sl log x).getRootValue = some x :=
     optionPopulateDown_getRootValue _ _
-  grind [Nat.succ_eq_add_one, Vector.toList_cons]
+  simp_all
+  exact congrArg (List.cons (some x)) h_extProof
 
 /-- **Extractor recovery to a log chain.** When the extractor's path at `idx`
 is intact (the value there is `≠ none`), the extracted leaf value and proof
