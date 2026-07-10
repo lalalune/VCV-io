@@ -90,6 +90,16 @@ lemma map_run'_eq_of_map_eq {γ : Type u} {f : α → γ} {g : β → γ}
     f <$> mx.run' s = g <$> my.run' s := by
   rw [← StateT.run'_map', ← StateT.run'_map', h]
 
+/-- For a `Subsingleton` state, `StateT.run'` of a bind splits into a bind of the projections:
+the threaded state is forced equal at every step, so there is no state-ordering dependence
+between the two halves. -/
+lemma run'_bind_of_subsingleton [Subsingleton σ]
+    (mx : StateT σ m α) (g : α → StateT σ m β) (s : σ) :
+    (mx >>= g).run' s = mx.run' s >>= fun x => (g x).run' s := by
+  simp only [StateT.run'_eq, StateT.run_bind, map_bind, bind_map_left]
+  refine bind_congr fun p => ?_
+  rw [Subsingleton.elim p.2 s]
+
 end run'
 
 end StateT

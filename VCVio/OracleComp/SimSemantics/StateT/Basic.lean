@@ -148,6 +148,17 @@ lemma StateT_run_simulateQ_eq_map_run'_simulateQ {α} [Subsingleton σ]
   simp [show (fun x : α × σ => (x.1, s')) = id from
     funext fun x => Prod.ext rfl (Subsingleton.elim _ _)]
 
+/-- For a `Subsingleton` state, `simulateQ` evaluated with `run'` distributes over bind: the
+carried state is forced equal at every step, so the final-value projection of a bind splits
+into a bind of the projections. This is the key fact that makes sequential-composition
+reasoning tractable for stateless / public-coin simulators. -/
+lemma simulateQ_run'_bind_of_subsingleton {α β} [Subsingleton σ]
+    (oa : OracleComp spec α) (ob : α → OracleComp spec β) (s : σ) :
+    (simulateQ so (oa >>= ob)).run' s
+      = (simulateQ so oa).run' s >>= fun x => (simulateQ so (ob x)).run' s := by
+  rw [simulateQ_bind]
+  exact StateT.run'_bind_of_subsingleton _ _ s
+
 /-- If a `StateT` implementation passes every query through unchanged after discarding state
 (`(so t).run' s = query t`), then simulating a computation and projecting out the final state
 recovers the original computation. -/

@@ -291,6 +291,23 @@ universe u' v'
 
 variable {ι₁ ι₂ : Type*} {spec₁ : OracleSpec ι₁} {spec₂ : OracleSpec ι₂}
 
+/-- **`simulateQ` fusion.** Simulating an `OracleComp spec₁` through an intermediate
+implementation `R : QueryImpl spec₁ (OracleComp spec₂)` and then simulating the result through
+`S : QueryImpl spec₂ n` equals simulating directly through the *composed* per-query handler
+`fun q => simulateQ S (R q)`. This is functoriality of `simulateQ` in its implementation
+argument — the universal-fold fusion law for the free monad `OracleComp`. It lets a two-stage
+routed run (`simulateQ S (simulateQ R c)`) be re-expressed as a single direct simulation,
+collapsing the outer-oracle simulation through the routers. -/
+theorem simulateQ_simulateQ {n : Type u → Type v} [Monad n] [LawfulMonad n]
+    (R : QueryImpl spec₁ (OracleComp spec₂)) (S : QueryImpl spec₂ n)
+    {α : Type u} (c : OracleComp spec₁ α) :
+    simulateQ S (simulateQ R c) = simulateQ (fun q => simulateQ S (R q)) c := by
+  induction c using OracleComp.inductionOn with
+  | pure a => simp
+  | query_bind t oa ih =>
+    simp only [simulateQ_bind, simulateQ_spec_query]
+    exact bind_congr ih
+
 /-- Two-stage simulation: if a "reduction" `red : QueryImpl spec₁ (StateT σ (OracleComp spec₂))`
 followed by an inner `impl : QueryImpl spec₂ n` agrees per-query with a "combined" handler
 `game : QueryImpl spec₁ (StateT σ n)`, then the agreement extends to every outer computation by
