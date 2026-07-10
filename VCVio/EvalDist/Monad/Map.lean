@@ -30,6 +30,34 @@ lemma support_map [MonadLiftT m SetM] [LawfulMonadLiftT m SetM] [LawfulMonad m]
     support (f <$> mx) = f '' support mx := by
   aesop (add simp monad_norm)
 
+/-- Membership form of `support_map`: an output of `f <$> mx` is an `f`-image of a supported
+input. -/
+lemma mem_support_map_iff [MonadLiftT m SetM] [LawfulMonadLiftT m SetM] [LawfulMonad m]
+    (mx : m α) (f : α → β) (y : β) :
+    y ∈ support (f <$> mx) ↔ ∃ x ∈ support mx, f x = y := by
+  simp only [support_map, Set.mem_image]
+
+/-- Support membership for a pair constructor mapped over a computation. -/
+lemma mem_support_map_prod_mk_iff [MonadLiftT m SetM] [LawfulMonadLiftT m SetM] [LawfulMonad m]
+    (a : α) (mx : m β) (z : α × β) :
+    z ∈ support (Prod.mk a <$> mx) ↔ ∃ b ∈ support mx, (a, b) = z := by
+  simp only [support_map, Set.mem_image]
+
+/-- Support membership for a two-bind chain ending in a mapped payload: decompose into a
+supported choice at each bind, with the final output an image of the last computation. -/
+lemma mem_support_bind_bind_map_iff {ω : Type u}
+    [MonadLiftT m SetM] [LawfulMonadLiftT m SetM] [LawfulMonad m]
+    (mx : m α) (my : α → m β) (mz : α → β → m γ)
+    (f : α → β → γ → ω) (z : ω) :
+    z ∈ support (do
+      let x ← mx
+      let y ← my x
+      f x y <$> mz x y) ↔
+      ∃ x ∈ support mx,
+        ∃ y ∈ support (my x),
+          ∃ u ∈ support (mz x y), f x y u = z := by
+  simp only [mem_support_bind_iff, mem_support_map_iff]
+
 @[simp, grind =]
 lemma finSupport_map [MonadLiftT m SetM] [LawfulMonadLiftT m SetM] [HasEvalFinset m] [LawfulMonad m]
     [DecidableEq α] [DecidableEq β]

@@ -84,4 +84,30 @@ lemma probOutput_none_map_option_map (f : α → β) :
   | none => exact absurd rfl hx
   | some => simp
 
+section support
+
+variable [MonadLiftT m SetM] [EvalDistCompatible m]
+
+omit [Monad m] [LawfulMonad m] [LawfulMonadLiftT m SPMF] in
+/-- If `none` has zero probability in an option-valued computation, every element of its
+support is a successful output `some _`. -/
+lemma exists_eq_some_of_mem_support_of_probOutput_none_eq_zero
+    {x : Option α} (hx : x ∈ support mx) (hnone : Pr[= none | mx] = 0) :
+    ∃ a, x = some a := by
+  have hnone_not_mem : (none : Option α) ∉ support mx :=
+    not_mem_support_of_probOutput_eq_zero mx none hnone
+  cases hx_opt : x with
+  | none => exact False.elim (hnone_not_mem (by simpa [hx_opt] using hx))
+  | some a => exact ⟨a, rfl⟩
+
+omit [Monad m] [LawfulMonad m] [LawfulMonadLiftT m SPMF] in
+/-- A supported output cannot be `none` when `none` has zero probability. -/
+lemma ne_none_of_mem_support_of_probOutput_none_eq_zero
+    {x : Option α} (hx : x ∈ support mx) (hnone : Pr[= none | mx] = 0) :
+    x ≠ none := by
+  rcases exists_eq_some_of_mem_support_of_probOutput_none_eq_zero (mx := mx) hx hnone with ⟨a, ha⟩
+  simp [ha]
+
+end support
+
 end double_option

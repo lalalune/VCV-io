@@ -84,6 +84,31 @@ lemma mem_support_bind_mk (sample : m α) (body : α → m (Option β)) {x : β}
   obtain ⟨a, ha, hx⟩ := hx
   exact ⟨a, ha, by simpa [OptionT.mem_support_iff] using hx⟩
 
+/-- Successful (`some`) outputs of the run of an `OptionT` bind factor through a supported
+intermediate value: the `none` short-circuit branch can never produce a `some` output. -/
+lemma mem_support_run_bind_some_iff (mx : OptionT m α) (my : α → OptionT m β) (y : β) :
+    some y ∈ support (mx >>= my).run ↔
+      ∃ x ∈ support mx, some y ∈ support (my x).run := by
+  rw [OptionT.run_bind, Option.elimM, mem_support_bind_iff]
+  constructor
+  · rintro ⟨(_ | a), ha, hy⟩
+    · simp at hy
+    · exact ⟨a, (mem_support_iff mx a).mpr ha, hy⟩
+  · rintro ⟨a, ha, hy⟩
+    exact ⟨some a, (mem_support_iff mx a).mp ha, hy⟩
+
+/-- Successful (`some`) outputs of the run of a mapped `OptionT` computation are images of
+supported inputs. -/
+lemma mem_support_run_map_some_iff [LawfulMonad m] (mx : OptionT m α) (f : α → β) (y : β) :
+    some y ∈ support (f <$> mx).run ↔ ∃ x ∈ support mx, f x = y := by
+  rw [OptionT.run_map, mem_support_map_iff]
+  constructor
+  · rintro ⟨(_ | a), ha, hfa⟩
+    · simp at hfa
+    · exact ⟨a, (mem_support_iff mx a).mpr ha, by simpa using hfa⟩
+  · rintro ⟨a, ha, rfl⟩
+    exact ⟨some a, (mem_support_iff mx a).mp ha, rfl⟩
+
 end EvalSet
 
 section HasEvalFinset
@@ -221,6 +246,44 @@ lemma probFailure_liftM [LawfulMonad m] (mx : m α) :
 lemma probFailure_lift [LawfulMonad m] (mx : m α) :
     Pr[⊥ | OptionT.lift mx] = Pr[⊥ | mx] :=
   probFailure_liftM mx
+
+/-- A never-failing `OptionT` computation puts no mass on `none` at the `run` level:
+`Pr[⊥ | mx]` collects both the base-monad failure mass and the `none` mass, so both vanish
+with it. -/
+lemma probOutput_none_run_eq_zero_of_probFailure_eq_zero {mx : OptionT m α}
+    (h : Pr[⊥ | mx] = 0) : Pr[= none | mx.run] = 0 := by
+  rw [probFailure_eq, add_eq_zero] at h
+  exact h.2
+
+/-- Run-level support form of failure-freeness: a never-failing `OptionT` computation cannot
+have `none` in the support of its underlying `run`. -/
+lemma not_mem_support_run_none_of_probFailure_eq_zero
+    [MonadLiftT m SetM] [EvalDistCompatible m]
+    (mx : OptionT m α) (h : Pr[⊥ | mx] = 0) :
+    (none : Option α) ∉ support mx.run :=
+  not_mem_support_of_probOutput_eq_zero mx.run none
+    (probOutput_none_run_eq_zero_of_probFailure_eq_zero h)
+
+/-- Every run-level support element of a never-failing `OptionT` computation is a successful
+output `some _`. -/
+lemma exists_eq_some_of_mem_support_run_of_probFailure_eq_zero
+    [MonadLiftT m SetM] [EvalDistCompatible m]
+    (mx : OptionT m α) {x : Option α}
+    (hx : x ∈ support mx.run) (h : Pr[⊥ | mx] = 0) :
+    ∃ a, x = some a :=
+  exists_eq_some_of_mem_support_of_probOutput_none_eq_zero mx.run hx
+    (probOutput_none_run_eq_zero_of_probFailure_eq_zero h)
+
+/-- Failure-freeness of `OptionT.mk` over a base-monad bind decomposes componentwise: the
+sampling prefix must be failure-free, and the `Option`-valued body must be failure-free (as an
+`OptionT` computation) at every supported sample. -/
+lemma probFailure_mk_bind_eq_zero_iff [LawfulMonad m]
+    [MonadLiftT m SetM] [LawfulMonadLiftT m SetM] [EvalDistCompatible m]
+    (mx : m α) (my : α → m (Option β)) :
+    Pr[⊥ | (OptionT.mk (mx >>= my) : OptionT m β)] = 0 ↔
+      Pr[⊥ | mx] = 0 ∧ ∀ x ∈ support mx, Pr[⊥ | (OptionT.mk (my x) : OptionT m β)] = 0 := by
+  rw [mk_bind, probFailure_bind_eq_zero_iff]
+  simp only [probFailure_liftM, support_liftM]
 
 /-- Bridge lemma: when two `OptionT` computations have underlying `run`s related by an
 `Option.map` of a function `f`, their probabilities for the events `P` and `P ∘ f` agree. -/
