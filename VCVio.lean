@@ -103,6 +103,7 @@ import VCVio.OracleComp.Constructions.BitVec
 import VCVio.OracleComp.Constructions.GenerateSeed
 import VCVio.OracleComp.Constructions.Replicate
 import VCVio.OracleComp.Constructions.SampleableType
+import VCVio.OracleComp.Constructions.UniformFamilyComap
 import VCVio.OracleComp.EvalDist
 import VCVio.OracleComp.FinRatPMF
 import VCVio.OracleComp.HasQuery.Basic
@@ -132,8 +133,11 @@ import VCVio.OracleComp.QueryTracking.RandomOracle.Basic
 import VCVio.OracleComp.QueryTracking.RandomOracle.DeferredSampling
 import VCVio.OracleComp.QueryTracking.RandomOracle.Eager
 import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTable
+import VCVio.OracleComp.QueryTracking.RandomOracle.EagerTableDep
 import VCVio.OracleComp.QueryTracking.RandomOracle.ProbeEps
 import VCVio.OracleComp.QueryTracking.RandomOracle.Simulation
+import VCVio.OracleComp.QueryTracking.RandomPermutation.Bridge
+import VCVio.OracleComp.QueryTracking.RandomPermutation.Marginal
 import VCVio.OracleComp.QueryTracking.ResourceProfile
 import VCVio.OracleComp.QueryTracking.SeededOracle
 import VCVio.OracleComp.QueryTracking.Structures
