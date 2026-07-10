@@ -490,6 +490,48 @@ lemma monadLift_liftM_OptionT [MonadLift (OracleQuery spec) (OracleQuery superSp
   simp only [simulateQ_pure, ← map_eq_pure_bind]
   rfl
 
+/-- Spec-lifting an `OptionT` oracle computation preserves support: the lift acts as
+`liftComp` on the underlying `run`, which preserves support. -/
+@[simp]
+lemma support_liftM_OptionT [spec ⊂ₒ superSpec] [spec ˡ⊂ₒ superSpec]
+    (mx : OptionT (OracleComp spec) α) :
+    support (liftM mx : OptionT (OracleComp superSpec) α) = support mx := by
+  rw [OptionT.support_def, OptionT.support_def]
+  exact congrArg (Set.preimage some) (support_liftComp mx.run)
+
+section evalDist
+
+variable [spec.IsUniformSpec] [superSpec.IsUniformSpec]
+  [spec ⊂ₒ superSpec] [spec ˡ⊂ₒ superSpec]
+
+/-- Spec-lifting an `OptionT` oracle computation preserves output probabilities: the lift acts
+as `liftComp` on the underlying `run`, which preserves the distribution. -/
+@[simp]
+lemma probOutput_liftM_OptionT (mx : OptionT (OracleComp spec) α) (x : α) :
+    Pr[= x | (liftM mx : OptionT (OracleComp superSpec) α)] = Pr[= x | mx] := by
+  rw [OptionT.probOutput_eq, OptionT.probOutput_eq]
+  exact probOutput_liftComp mx.run (some x)
+
+/-- Spec-lifting an `OptionT` oracle computation preserves the evaluation distribution. -/
+@[simp]
+lemma evalDist_liftM_OptionT (mx : OptionT (OracleComp spec) α) :
+    𝒟[(liftM mx : OptionT (OracleComp superSpec) α)] = 𝒟[mx] :=
+  evalDist_ext fun x => probOutput_liftM_OptionT mx x
+
+@[simp]
+lemma probEvent_liftM_OptionT (mx : OptionT (OracleComp spec) α) (p : α → Prop) :
+    Pr[ p | (liftM mx : OptionT (OracleComp superSpec) α)] = Pr[ p | mx] := by
+  simp only [probEvent_eq_tsum_indicator, probOutput_liftM_OptionT]
+
+/-- Spec-lifting preserves failure probability: both the base failure mass and the `none` mass
+of the underlying `run` are preserved by `liftComp`. -/
+lemma probFailure_liftM_OptionT (mx : OptionT (OracleComp spec) α) :
+    Pr[⊥ | (liftM mx : OptionT (OracleComp superSpec) α)] = Pr[⊥ | mx] := by
+  rw [OptionT.probFailure_eq, OptionT.probFailure_eq]
+  exact congrArg₂ (· + ·) (probFailure_liftComp mx.run) (probOutput_liftComp mx.run none)
+
+end evalDist
+
 end OptionT
 
 section StateT

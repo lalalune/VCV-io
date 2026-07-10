@@ -20,6 +20,10 @@ in general mathlib than in the project itself.
 
 universe u v w x
 
+/-- Commute two curried implication antecedents. The implication analogue of `forall_comm`. -/
+theorem imp_comm {P Q R : Prop} : (P → Q → R) ↔ (Q → P → R) :=
+  ⟨fun h q p => h p q, fun h p q => h q p⟩
+
 namespace ENNReal
 
 lemma list_prod_natCast_ne_top {ι : Type*} (f : ι → ℕ) (js : List ι) :
