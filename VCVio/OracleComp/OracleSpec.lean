@@ -189,6 +189,10 @@ notation "[]ₒ" => emptySpec
 
 @[simp] lemma ofPFunctor_zero : OracleSpec.ofPFunctor 0 = []ₒ := rfl
 
+/-- The empty oracle spec is (vacuously) inhabited: it has no oracles, hence no domains. -/
+instance : OracleSpec.Inhabited []ₒ where
+  inhabited_B := fun t => PEmpty.elim t
+
 end emptySpec
 
 end OracleSpec
