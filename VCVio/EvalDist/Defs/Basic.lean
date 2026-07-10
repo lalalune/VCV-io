@@ -349,6 +349,23 @@ lemma probEvent_eq_eq_probOutput' (mx : m α) (x : α) :
   have h : (fun y => x = y) = (fun y => y = x) := funext fun _ => propext eq_comm
   rw [h]; exact probEvent_eq_eq_probOutput mx x
 
+/-- **Cross-type `probEvent` congruence.** When two computations of *propositionally-equal*
+value types have heterogeneously-equal `evalDist`s and corresponding events (transported along
+the type equality), their probability events agree. This is the shape produced when comparing
+two experiments living over equal-but-not-defeq output types, with `evalDist`s related
+through that type equality. Proved by `subst`ing the type equality (turning the `HEq` into an
+`Eq`) and using that `probEvent` depends only on `evalDist` and the event set. -/
+lemma probEvent_congr_heq {α β : Type u} (h : α = β)
+    (mx : m α) (my : m β) (p : α → Prop) (q : β → Prop)
+    (hd : HEq (𝒟[mx]) (𝒟[my])) (hpq : ∀ x, p x ↔ q (h ▸ x)) :
+    Pr[ p | mx] = Pr[ q | my] := by
+  subst h
+  have hde : (𝒟[mx]) = (𝒟[my]) := eq_of_heq hd
+  unfold probEvent
+  rw [hde]
+  congr 1
+  exact congrArg (Set.image some) (Set.ext fun x => hpq x)
+
 end probEvent
 
 section probFailure

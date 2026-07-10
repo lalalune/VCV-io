@@ -6,6 +6,7 @@ Authors: Quang Dao
 import ToMathlib.Probability.ProbabilityMassFunction.TotalVariation
 import VCVio.EvalDist.Defs.Basic
 import VCVio.EvalDist.Monad.Basic
+import VCVio.EvalDist.Monad.Map
 import VCVio.EvalDist.Defs.NeverFails
 
 /-!
@@ -121,6 +122,47 @@ lemma tvDist_le_probEvent_of_probOutput_eq_of_not
     refine tsum_congr fun x => ?_
     simp [probOutput_def, SPMF.apply_eq_toPMF_some]
   rw [hfailx, hfaily, ENNReal.absDiff_self, zero_add, hsum]
+  calc
+    (∑' x, ENNReal.absDiff (Pr[= x | mx]) (Pr[= x | my])) / 2
+      ≤ (∑' x, if p x then (Pr[= x | mx] + Pr[= x | my]) else 0) / 2 := by
+          gcongr with x
+          by_cases hx : p x
+          · simpa [hx] using ENNReal.absDiff_le_add (Pr[= x | mx]) (Pr[= x | my])
+          · simp [hx, h_eq x hx, ENNReal.absDiff_self]
+    _ = (Pr[ p | mx] + Pr[ p | my]) / 2 := by
+        rw [probEvent_eq_tsum_ite, probEvent_eq_tsum_ite, ← ENNReal.tsum_add]
+        exact congrArg (· / 2) (tsum_congr fun x => by by_cases hx : p x <;> simp [hx])
+    _ = Pr[ p | mx] := by
+        rw [← h_event_eq, ← two_mul, mul_div_assoc]
+        simp [ENNReal.mul_div_cancel two_ne_zero ofNat_ne_top]
+
+omit [Monad m] [LawfulMonadLiftT m SPMF] in
+/-- **Identical-until-bad, failing-game form.** If two possibly-failing computations agree on
+every non-bad output probability, have equal bad-event probability, and equal failure mass,
+then their TV distance is bounded by the bad-event probability. Generalizes
+`tvDist_le_probEvent_of_probOutput_eq_of_not`, which requires both games to be `NeverFail`:
+here the games may fail (e.g. `pure none` abort branches of an `OptionT`-style hybrid),
+as long as they fail with the same probability. -/
+theorem tvDist_le_probEvent_of_identicalOffBad
+    {mx my : m α} (p : α → Prop)
+    (h_eq : ∀ x, ¬p x → Pr[= x | mx] = Pr[= x | my])
+    (h_event_eq : Pr[ p | mx] = Pr[ p | my])
+    (h_fail : Pr[⊥ | mx] = Pr[⊥ | my]) :
+    tvDist mx my ≤ Pr[ p | mx].toReal := by
+  classical
+  rw [tvDist, SPMF.tvDist, PMF.tvDist]
+  refine ENNReal.toReal_mono probEvent_ne_top ?_
+  rw [PMF.etvDist, tsum_option _ ENNReal.summable]
+  have hfail0 : ENNReal.absDiff ((𝒟[mx]).toPMF none) ((𝒟[my]).toPMF none) = 0 := by
+    have hfail' : (𝒟[mx]).toPMF none = (𝒟[my]).toPMF none := by
+      simpa only [probFailure_def, SPMF.run_eq_toPMF] using h_fail
+    rw [hfail', ENNReal.absDiff_self]
+  have hsum :
+      (∑' x, ENNReal.absDiff ((𝒟[mx]).toPMF (some x)) ((𝒟[my]).toPMF (some x))) =
+        ∑' x, ENNReal.absDiff (Pr[= x | mx]) (Pr[= x | my]) := by
+    refine tsum_congr fun x => ?_
+    simp [probOutput_def, SPMF.apply_eq_toPMF_some]
+  rw [hfail0, zero_add, hsum]
   calc
     (∑' x, ENNReal.absDiff (Pr[= x | mx]) (Pr[= x | my])) / 2
       ≤ (∑' x, if p x then (Pr[= x | mx] + Pr[= x | my]) else 0) / 2 := by
@@ -417,6 +459,26 @@ lemma ofReal_tvDist_bind_event_right_le
 section bool_tvdist
 
 variable {m : Type → Type v} [MonadLiftT m SPMF]
+
+/-- **Boolean-flag form** of `tvDist_le_probEvent_of_identicalOffBad` (the shape hybrid games
+expose): if two possibly-failing computations agree on every output where a bad-flag `f` is
+`false`, have equal flag-`true` probability and equal failure mass, then their TV distance is
+bounded by the flag-`true` probability. -/
+theorem tvDist_le_probOutput_true_of_identicalOffFlag {α : Type}
+    [Monad m] [LawfulMonad m] [LawfulMonadLiftT m SPMF]
+    {mx my : m α} (f : α → Bool)
+    (h_eq : ∀ x, f x = false → Pr[= x | mx] = Pr[= x | my])
+    (h_flag : Pr[= true | f <$> mx] = Pr[= true | f <$> my])
+    (h_fail : Pr[⊥ | mx] = Pr[⊥ | my]) :
+    tvDist mx my ≤ (Pr[= true | f <$> mx]).toReal := by
+  have hbridge : ∀ mz : m α, Pr[= true | f <$> mz] = Pr[ fun x => f x = true | mz] := by
+    intro mz
+    rw [← probEvent_eq_eq_probOutput, probEvent_map]; rfl
+  rw [hbridge mx]
+  refine tvDist_le_probEvent_of_identicalOffBad (fun x => f x = true) ?_ ?_ h_fail
+  · intro x hx
+    exact h_eq x (by simpa using hx)
+  · rw [← hbridge mx, ← hbridge my]; exact h_flag
 
 /-- For any `Bool` computation, the difference of `Pr[= true]` values is bounded by
 TV distance. -/
